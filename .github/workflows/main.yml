@@ -1,0 +1,52 @@
+
+name: Build ColorFlow Quest APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'colorflow-quest.zip'
+      - '.github/workflows/main.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          mkdir -p project
+          unzip -q colorflow-quest.zip -d project
+
+      - name: Find Android project
+        id: project
+        run: |
+          FILE=$(find project -type f -name gradlew | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "gradlew not found"
+            exit 1
+          fi
+          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debug APK
+        run: |
+          cd "${{ steps.project.outputs.dir }}"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ColorFlow-Quest-APK
+          path: project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
