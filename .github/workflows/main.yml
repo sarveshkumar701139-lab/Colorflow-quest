@@ -36,31 +36,17 @@ jobs:
             exit 1
           fi
           echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
-
+      - name: Inspect Android configuration
+        run: |
+          echo "===== APP GRADLE FILES ====="
+          find project -path '*/app/build.gradle.kts' -type f -print -exec sed -n '1,240p' {} \;
+          echo "===== GOOGLE SERVICES REFERENCES ====="
+          grep -R -n "google-services\|googleServices\|signingConfigs\|debug.keystore" project --include="*.gradle" --include="*.gradle.kts" || true
       - name: Build Debug APK
         run: |
           cd "${{ steps.project.outputs.dir }}"
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ColorFlow-Quest-APK
-          path: project/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          
-      - name: Inspect Android configuration
-        run: |
-          echo "===== APP GRADLE FILES ====="
-          find project -path '*/app/build.gradle.kts' -type f -print -exec sed -n '1,240p' {} \;
-          echo "===== GOOGLE SERVICES REFERENCES ====="
-          grep -R -n "google-services\|googleServices\|signingConfigs\|debug.keystore" project --include="*.gradle" --include="*.gradle.kts" || true
-          
-      - name: Inspect Android configuration
-        run: |
-          echo "===== APP GRADLE FILES ====="
-          find project -path '*/app/build.gradle.kts' -type f -print -exec sed -n '1,240p' {} \;
-          echo "===== GOOGLE SERVICES REFERENCES ====="
-          grep -R -n "google-services\|googleServices\|signingConfigs\|debug.keystore" project --include="*.gradle" --include="*.gradle.kts" || true
+    
           
