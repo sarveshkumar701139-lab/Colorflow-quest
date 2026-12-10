@@ -50,3 +50,10 @@ jobs:
           path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
+      - name: Inspect Android configuration
+        run: |
+          echo "===== APP GRADLE FILES ====="
+          find project -path '*/app/build.gradle.kts' -type f -print -exec sed -n '1,240p' {} \;
+          echo "===== GOOGLE SERVICES REFERENCES ====="
+          grep -R -n "google-services\|googleServices\|signingConfigs\|debug.keystore" project --include="*.gradle" --include="*.gradle.kts" || true
+          
