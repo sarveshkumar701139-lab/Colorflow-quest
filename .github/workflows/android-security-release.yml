@@ -1,5 +1,5 @@
 
-name: ColorFlow Quest Release Build
+name: ColorFlow Quest Signed Release Build
 
 on:
   workflow_dispatch:
@@ -8,7 +8,6 @@ on:
       - main
     paths:
       - 'colorflow-quest.zip'
-      - 'colorflow-quest (1).zip'
       - '.github/workflows/android-security-release.yml'
 
 permissions:
@@ -31,35 +30,38 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir project
-          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          test -n "$ZIP"
-          unzip -q "$ZIP" -d project
-          GRADLEW=$(find project -name gradlew -type f | head -n 1)
-          test -n "$GRADLEW"
-          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+          unzip -q colorflow-quest.zip -d project
+          test -f project/gradlew
+          test -f project/app/build.gradle.kts
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE/project" >> "$GITHUB_ENV"
 
-      - name: Generate temporary debug keystore
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair \
-            -v \
-            -keystore "$PROJECT_DIR/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-            
-      - name: Build Debug APK
+          test -n "$KEYSTORE_BASE64"
+          test -n "$KEYSTORE_PASSWORD"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > project/my-upload-key.jks
+          test -s project/my-upload-key.jks
+          keytool -list -keystore project/my-upload-key.jks \
+            -storepass "$KEYSTORE_PASSWORD" -alias upload
+
+      - name: Build signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/project/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd "$PROJECT_DIR"
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload Debug APK for verification
+      - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ColorFlow-Quest-Debug
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: ColorFlow-Quest-Signed-Release
+          path: project/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          
           
