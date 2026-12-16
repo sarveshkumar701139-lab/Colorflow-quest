@@ -14,12 +14,12 @@ permissions:
   contents: read
 
 jobs:
-  build-release:
+  release:
     name: Build Signed APK and AAB
     runs-on: ubuntu-latest
 
     env:
-      KEYSTORE_PATH: ${{ runner.temp }}/colorflow-upload.jks
+      KEYSTORE_PATH: /tmp/colorflow-upload.jks
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -29,21 +29,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify signing secrets
+      - name: Check signing secrets
         run: |
-          test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64" && exit 1)
-          test -n "$STORE_PASSWORD" || (echo "Missing STORE_PASSWORD" && exit 1)
-          test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
+          test -n "$KEYSTORE_BASE64"
+          test -n "$STORE_PASSWORD"
+          test -n "$KEY_PASSWORD"
 
-      - name: Extract updated project
+      - name: Extract project
         run: |
-          mkdir project
+          mkdir -p project
           unzip -q ColorFlow-Quest-Ready-for-GitHub.zip -d project
-          test -f project/gradlew
-          test -f project/app/build.gradle.kts
-          chmod +x project/gradlew
+          GRADLEW=$(find project -name gradlew -type f | head -n 1)
+          test -n "$GRADLEW"
+          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,32 +52,34 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare upload keystore
+      - name: Prepare signing key
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
-          keytool -list -keystore "$KEYSTORE_PATH" \
+          keytool -list \
+            -keystore "$KEYSTORE_PATH" \
             -storepass "$STORE_PASSWORD" \
             -alias "$KEY_ALIAS"
 
-      - name: Build signed APK and AAB
-        working-directory: project
+      - name: Build APK and AAB
         run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
           ./gradlew :app:assembleRelease :app:bundleRelease
 
-      - name: Upload release files
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ColorFlow-Quest-Final-Release
           path: |
-            project/app/build/outputs/apk/release/*.apk
-            project/app/build/outputs/bundle/release/*.aab
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
 
-      - name: Clean temporary signing files
+      - name: Clean signing key
         if: always()
-        run: |
-          rm -f "$KEYSTORE_PATH"
+        run: rm -f "$KEYSTORE_PATH"
+        
           
           
