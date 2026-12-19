@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - 'ColorFlow-Quest-Ready-for-GitHub.zip'
+      - 'ColorFlow-Quest-Ready-for-GitHub-FIXED.zip'
       - '.github/workflows/android-security-release.yml'
 
 permissions:
